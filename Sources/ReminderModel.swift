@@ -248,8 +248,9 @@ final class ReminderModel: ObservableObject {
         alert.messageText = "Reminder"
         alert.informativeText = message
         alert.alertStyle = .informational
-        if let bell = NSImage(systemSymbolName: "bell.fill", accessibilityDescription: "Reminder") {
-            alert.icon = bell
+        // Use the app's own icon (from AppIcon.icns) in the popup.
+        if let appIcon = NSApp.applicationIconImage {
+            alert.icon = appIcon
         }
         alert.addButton(withTitle: "OK")
         alert.addButton(withTitle: "Snooze \(Self.snoozeMinutes) min")

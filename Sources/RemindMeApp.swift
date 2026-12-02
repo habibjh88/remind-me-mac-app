@@ -355,15 +355,9 @@ private struct BreakRow: View {
                 .font(.system(size: 12, weight: .medium))
                 .frame(minWidth: 50)
 
-            DatePicker("", selection: timeBinding(\.startMinute), displayedComponents: .hourAndMinute)
-                .labelsHidden()
-                .datePickerStyle(.field)
-                .controlSize(.small)
+            TimePickerButton(minuteOfDay: $period.startMinute, title: "Starts")
             Text("–").foregroundStyle(.secondary)
-            DatePicker("", selection: timeBinding(\.endMinute), displayedComponents: .hourAndMinute)
-                .labelsHidden()
-                .datePickerStyle(.field)
-                .controlSize(.small)
+            TimePickerButton(minuteOfDay: $period.endMinute, title: "Ends")
 
             Toggle("", isOn: $period.isEnabled)
                 .toggleStyle(.switch)
@@ -381,22 +375,6 @@ private struct BreakRow: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .opacity(period.isEnabled ? 1 : 0.55)
-    }
-
-    /// Bridges a minutes-since-midnight field to the time picker.
-    private func timeBinding(_ keyPath: WritableKeyPath<BreakPeriod, Int>) -> Binding<Date> {
-        Binding(
-            get: {
-                let minutes = period[keyPath: keyPath]
-                return Calendar.current.date(
-                    bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: Date()
-                ) ?? Date()
-            },
-            set: { date in
-                let c = Calendar.current.dateComponents([.hour, .minute], from: date)
-                period[keyPath: keyPath] = (c.hour ?? 0) * 60 + (c.minute ?? 0)
-            }
-        )
     }
 }
 

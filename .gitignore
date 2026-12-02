@@ -1,0 +1,6 @@
+# macOS Finder files
+.DS_Store
+
+# Editor settings
+.idea/
+.vscode/

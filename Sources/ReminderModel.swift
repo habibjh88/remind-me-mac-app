@@ -35,12 +35,16 @@ final class ReminderModel: ObservableObject {
     static let intervalRange = 1...1440 // 1 minute to 24 hours
     static let snoozeMinutes = 5
     static let maxBreaks = 8
+    /// How long the popup's buttons stay disabled so the message must be read (0 = off).
+    static let readLockRange = 0...120
+    static let defaultReadLockSeconds = 10
 
     private enum Key {
         static let message = "message"
         static let interval = "intervalMinutes"
         static let running = "isRunning"
         static let breaks = "breaks"
+        static let readLock = "readLockSeconds"
     }
 
     private let defaults = UserDefaults.standard
@@ -80,6 +84,16 @@ final class ReminderModel: ObservableObject {
         }
     }
 
+    @Published var readLockSeconds: Int {
+        didSet {
+            let clamped = min(max(readLockSeconds, Self.readLockRange.lowerBound), Self.readLockRange.upperBound)
+            if clamped != readLockSeconds {
+                readLockSeconds = clamped
+            }
+            defaults.set(readLockSeconds, forKey: Key.readLock)
+        }
+    }
+
     @Published private(set) var isRunning: Bool = false
     @Published private(set) var nextFire: Date?
     @Published private(set) var cycleDuration: TimeInterval = 0
@@ -103,6 +117,12 @@ final class ReminderModel: ObservableObject {
             ?? "Happy always • shoulder up head down • curve back in chair • stretch head left right • Sit softly • Never lean • Eye blink • No furious, backbite, arrogant"
         let storedInterval = defaults.integer(forKey: Key.interval)
         intervalMinutes = Self.intervalRange.contains(storedInterval) ? storedInterval : 30
+        if defaults.object(forKey: Key.readLock) != nil,
+           Self.readLockRange.contains(defaults.integer(forKey: Key.readLock)) {
+            readLockSeconds = defaults.integer(forKey: Key.readLock)
+        } else {
+            readLockSeconds = Self.defaultReadLockSeconds
+        }
 
         if let data = defaults.data(forKey: Key.breaks),
            let stored = try? JSONDecoder().decode([BreakPeriod].self, from: data) {
@@ -252,8 +272,36 @@ final class ReminderModel: ObservableObject {
         if let appIcon = NSApp.applicationIconImage {
             alert.icon = appIcon
         }
-        alert.addButton(withTitle: "OK")
-        alert.addButton(withTitle: "Snooze \(Self.snoozeMinutes) min")
+        let okButton = alert.addButton(withTitle: "OK")
+        let snoozeButton = alert.addButton(withTitle: "Snooze \(Self.snoozeMinutes) min")
+
+        // Keep the popup open for a minimum read time: both buttons (and their
+        // Return key equivalent) stay disabled until the countdown ends.
+        var lockTimer: Timer?
+        if readLockSeconds > 0 {
+            let unlockAt = Date().addingTimeInterval(TimeInterval(readLockSeconds))
+            okButton.isEnabled = false
+            snoozeButton.isEnabled = false
+            okButton.title = "OK (\(readLockSeconds))"
+
+            let timer = Timer(timeInterval: 0.25, repeats: true) { timer in
+                MainActor.assumeIsolated {
+                    let left = Int(unlockAt.timeIntervalSinceNow.rounded(.up))
+                    if left <= 0 {
+                        okButton.title = "OK"
+                        okButton.isEnabled = true
+                        snoozeButton.isEnabled = true
+                        timer.invalidate()
+                    } else {
+                        okButton.title = "OK (\(left))"
+                    }
+                }
+            }
+            // .common includes the modal panel mode used by runModal().
+            RunLoop.main.add(timer, forMode: .common)
+            lockTimer = timer
+        }
+        defer { lockTimer?.invalidate() }
 
         NSApp.activate(ignoringOtherApps: true)
         alert.window.level = .floating

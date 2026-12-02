@@ -244,6 +244,28 @@ struct ContentView: View {
             .padding(.vertical, 8)
             .background(card)
 
+            HStack {
+                Label("Lock popup for", systemImage: "lock")
+                    .font(.system(size: 13))
+                    .help("The popup can't be closed or snoozed until this many seconds pass. 0 turns it off.")
+                Spacer()
+                HStack(spacing: 2) {
+                    TextField("", value: $model.readLockSeconds, format: .number)
+                        .textFieldStyle(.plain)
+                        .multilineTextAlignment(.trailing)
+                        .monospacedDigit()
+                        .frame(width: 32)
+                    Text("sec").foregroundStyle(.secondary)
+                    Stepper("", value: $model.readLockSeconds, in: ReminderModel.readLockRange)
+                        .labelsHidden()
+                        .controlSize(.small)
+                }
+                .font(.system(size: 12))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(card)
+
             if let loginError {
                 Text(loginError).font(.caption).foregroundStyle(.red)
             }

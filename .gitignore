@@ -4,3 +4,6 @@
 # Editor settings
 .idea/
 .vscode/
+
+# Build output (DMGs are attached to GitHub releases)
+build/
